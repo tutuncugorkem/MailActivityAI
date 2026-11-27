@@ -2,20 +2,33 @@
 
 Turns incoming business e-mails into structured CRM activity records using a **local LLM**.
 
-An e-mail like *"The proposed call on Thursday at 14:00 works for us. — Thomas Becker, Müller Logistik GmbH"* (buried in HTML, quoted history, a mobile footer and a legal disclaimer) becomes a record like this (illustrative; exact wording varies by model):
+An e-mail like *"The proposed call on Thursday at 14:00 works for us. — Thomas Becker, Müller Logistik GmbH"* (buried in HTML, quoted history, a mobile footer and a legal disclaimer) becomes this record. This is real output from `qwen2.5:3b` via the eval project:
 
 ```json
 {
-  "summary": "Thomas Becker from Müller Logistik confirms the proposed call on Thursday at 14:00 about delivery delays.",
-  "type": "Call",
-  "companyName": "Müller Logistik GmbH",
-  "contactPerson": "Thomas Becker",
-  "dueDateEvidence": "Thursday at 14:00",
-  "dueDate": "2026-11-26",
-  "priority": "High",
-  "actionItems": ["Hold the call with Thomas Becker on Thursday at 14:00"],
-  "confidence": 0.9
+  "Summary": "Thomas Becker from Müller Logistik GmbH requests a call on Thursday at 14:00 to discuss delivery delays.",
+  "Type": "Call",
+  "CompanyName": "Müller Logistik GmbH",
+  "ContactPerson": "Thomas Becker",
+  "DueDateEvidence": "on Thursday at 14:00",
+  "DueDate": "2026-11-26",
+  "Priority": "High",
+  "ActionItems": [
+    "Schedule a call with Thomas Becker on Thursday at 14:00"
+  ],
+  "Confidence": 0.9
 }
+```
+
+The run log shows why the validator exists. On the first attempt the model picked the wrong date. The validator caught it, and the retry with feedback fixed it:
+
+```text
+Cleaned test-002: 615 → 159 chars, truncated: False
+Extraction test-002 (prompt v4, attempt 1): 16659 ms, tokens in/out 1577/139
+Validation failed for test-002 (attempt 1/2): dueDate 2026-12-04 is a Friday, but dueDateEvidence
+  mentions Thursday. Look up the correct date in the calendar.
+Extraction test-002 (prompt v4, attempt 2): 5680 ms, tokens in/out 1770/137
+Valid: True, attempts: 2
 ```
 
 The result is a **draft**: it is meant to be reviewed by a person before it is saved to the CRM.
